@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تحدي المعرفة الشامل</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --bg: #f5f6fa;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            max-width: 640px;
+            width: 100%;
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        h1, h2 { text-align: center; color: var(--primary); }
+        .notice {
+            background: #e1f5fe;
+            padding: 15px;
+            border-radius: 8px;
+            border-right: 5px solid #0288d1;
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .door-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 15px;
+        }
+        .door-btn {
+            display: block;
+            width: 100%;
+            padding: 16px 10px;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            background: white;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+            color: var(--primary);
+        }
+        .door-btn:hover { background: #f0f0f0; border-color: var(--primary); transform: translateY(-2px); }
+        .door-icon { display: block; font-size: 26px; margin-bottom: 6px; }
+        .door-count { display: block; font-size: 12px; color: #95a5a6; font-weight: normal; margin-top: 4px; }
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: white;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: right;
+        }
+        .btn:hover:not([disabled]) {
+            background: #f0f0f0;
+            border-color: var(--primary);
+        }
+        .btn[disabled] { cursor: not-allowed; }
+        .result-box {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        .correct-card { background: #e8f5e9; border-right: 5px solid var(--success); }
+        .wrong-card { background: #ffebee; border-right: 5px solid var(--danger); }
+        .score-title { font-size: 24px; font-weight: bold; text-align: center; margin: 20px 0; }
+        .hidden { display: none; }
+        .current-door { text-align: center; color: #7f8c8d; font-size: 14px; margin-bottom: 10px; }
+        .copyright { text-align: center; font-size: 12px; color: #95a5a6; margin-top: 25px; }
+        .back-btn { background: none; border: none; color: #0288d1; font-size: 13px; cursor: pointer; display: block; margin: 0 auto 10px; text-decoration: underline; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- شاشة اختيار الباب -->
+    <div id="start-screen">
+        <h1>تحدي المعرفة الشامل</h1>
+        <div class="notice">
+            <strong>تنويه هام:</strong> جميع أسئلة هذه المسابقة مستنبطة ومقتبسة من كتاب <strong>"موسوعة المسابقات - عشرة آلاف سؤال وجواب"</strong> للمؤلف <strong>أحمد عبد العال الطهطاوي</strong>.
+        </div>
+        <h2 style="font-size:17px;">اختر الباب الذي تريد المسابقة فيه</h2>
+        <div class="door-grid" id="door-grid"></div>
+    </div>
+
+    <!-- شاشة اللعب -->
+    <div id="quiz-screen" class="hidden">
+        <div class="current-door" id="current-door-label"></div>
+        <h2 id="question-text">جاري تحميل السؤال...</h2>
+        <div id="options-container"></div>
+    </div>
+
+    <!-- شاشة النهاية والنتيجة -->
+    <div id="result-screen" class="hidden">
+        <h2>تمت المسابقة بنجاح!</h2>
+        <div class="score-title" id="final-score">نتيجتك: 0 من 100</div>
+        <div id="review-container"></div>
+        <button class="btn" style="text-align:center; background: var(--primary); color:white;" onclick="location.reload()">اختيار باب آخر / إعادة اللعب</button>
+    </div>
+
+    <div class="copyright">جميع الحقوق محفوظة &copy; باسم أبو أنس 2026</div>
+</div>
+
+<script src="quiz_data.js"></script>
+<script>
+const DOOR_META = {
+    "القرآن الكريم": "📖",
+    "السيرة والصحابة": "🕌",
+    "قصص الأنبياء": "🌙",
+    "الفقه والعقيدة": "⚖️",
+    "التاريخ والحضارة": "🏛️",
+    "الجغرافيا والبلدان": "🌍",
+    "العلوم والمخترعون": "🔬",
+    "الأدب واللغة العربية": "📚",
+    "رياضة": "⚽",
+    "ثقافة عامة وألغاز": "🧩"
+};
+
+const QUESTIONS_PER_ROUND = 20;
+
+let gameQuestions = [];
+let currentQuestionIndex = 0;
+let userAnswers = [];
+let currentDoorName = "";
+
+function buildDoorGrid() {
+    const grid = document.getElementById('door-grid');
+    grid.innerHTML = '';
+    Object.keys(QUESTION_BANK).forEach(doorName => {
+        const count = QUESTION_BANK[doorName].length;
+        const icon = DOOR_META[doorName] || "❓";
+        const btn = document.createElement('button');
+        btn.className = 'door-btn';
+        btn.innerHTML = `<span class="door-icon">${icon}</span>${doorName}<span class="door-count">${count} سؤال متاح</span>`;
+        btn.onclick = () => startQuiz(doorName);
+        grid.appendChild(btn);
+    });
+}
+
+function prepareQuestions(doorName) {
+    const pool = QUESTION_BANK[doorName] || [];
+    let shuffled = [...pool].sort(() => 0.5 - Math.random());
+    gameQuestions = shuffled.slice(0, Math.min(QUESTIONS_PER_ROUND, shuffled.length));
+}
+
+function startQuiz(doorName) {
+    currentDoorName = doorName;
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('quiz-screen').classList.remove('hidden');
+    document.getElementById('current-door-label').innerText = `الباب: ${doorName}`;
+    prepareQuestions(doorName);
+    currentQuestionIndex = 0;
+    userAnswers = [];
+    showQuestion();
+}
+
+function showQuestion() {
+    if (currentQuestionIndex >= gameQuestions.length) {
+        endQuiz();
+        return;
+    }
+
+    const currentQuestion = gameQuestions[currentQuestionIndex];
+    document.getElementById('question-text').innerText = `السؤال ${currentQuestionIndex + 1}: ${currentQuestion.q}`;
+
+    const container = document.getElementById('options-container');
+    container.innerHTML = '';
+
+    currentQuestion.options.forEach((option, index) => {
+        const button = document.createElement('button');
+        button.className = 'btn';
+        button.innerText = option;
+        button.onclick = () => selectOption(index);
+        container.appendChild(button);
+    });
+}
+
+function selectOption(selectedIndex) {
+    const buttons = document.querySelectorAll('#options-container .btn');
+    buttons.forEach(btn => btn.disabled = true);
+
+    userAnswers.push(selectedIndex);
+
+    setTimeout(() => {
+        currentQuestionIndex++;
+        showQuestion();
+    }, 500);
+}
+
+function endQuiz() {
+    document.getElementById('quiz-screen').classList.add('hidden');
+    document.getElementById('result-screen').classList.remove('hidden');
+
+    let correctCount = 0;
+    const reviewContainer = document.getElementById('review-container');
+    reviewContainer.innerHTML = '';
+
+    gameQuestions.forEach((question, index) => {
+        const userChoice = userAnswers[index];
+        const isCorrect = userChoice === question.correct;
+        if (isCorrect) correctCount++;
+
+        const card = document.createElement('div');
+        card.className = `result-box ${isCorrect ? 'correct-card' : 'wrong-card'}`;
+
+        let htmlContent = `<strong>س${index + 1}: ${question.q}</strong><br>`;
+        htmlContent += `إجابتك: ${question.options[userChoice]}<br>`;
+
+        if (!isCorrect) {
+            htmlContent += `<span style="color:var(--success);">الجواب الصحيح: ${question.options[question.correct]}</span>`;
+        }
+
+        card.innerHTML = htmlContent;
+        reviewContainer.appendChild(card);
+    });
+
+    const finalScore = Math.round((correctCount / gameQuestions.length) * 100);
+    document.getElementById('final-score').innerText = `نتيجتك في باب "${currentDoorName}": ${finalScore} / 100`;
+}
+
+buildDoorGrid();
+</script>
+
+</body>
+</html>
